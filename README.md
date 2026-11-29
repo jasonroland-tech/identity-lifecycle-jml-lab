@@ -40,6 +40,25 @@ Two conditions on purpose: department gives birthright access, and `accountEnabl
 
 ---
 
+## Prerequisites
+
+| Need | Details |
+| --- | --- |
+| Labs 1 and 2 | DC01 with the lab users, and Cloud Sync running |
+| License | Microsoft Entra ID P1 or P2 (a trial works) for dynamic groups |
+| Role | Groups Administrator or higher to create the dynamic group |
+| Software | The ActiveDirectory PowerShell module, already on DC01 |
+
+## Naming conventions
+
+| Item | Pattern | Example |
+| --- | --- | --- |
+| Dynamic groups | `DYN-<Department>-Staff` | `DYN-Clinical-Staff` |
+| Department OUs | Under the synced root OU | `OU=Billing,OU=Hospital` |
+| Leaver description | `Disabled <date> (leaver)` | Added by the script so audits show when and why |
+
+---
+
 ## How it works
 
 ### 1. Validate the rule before saving it
@@ -95,6 +114,17 @@ Each event is one command with [`Invoke-JmlEvent.ps1`](scripts/Invoke-JmlEvent.p
 
 ---
 
+## Verification checklist
+
+- [x] Dynamic rule validated against real users before saving
+- [x] Group filled itself from the rule
+- [x] Joiner: Nina created in AD, synced, and added to `DYN-Clinical-Staff` automatically (16 to 17)
+- [x] Mover: department change moved her out of the Clinical group automatically (17 to 16)
+- [x] Leaver: account disabled, not deleted, and AccountEnabled = False in Entra
+- [x] Every event previewed with `-WhatIf` first
+
+---
+
 ## Troubleshooting and lessons learned
 
 - **Provision on demand needs the distinguished name, not the username.** Typing `nruiz` returned `ResourceNotFound`. `CN=Nina Ruiz,OU=Clinical,OU=Hospital,DC=lab,DC=local` worked. The DN changes when a mover changes OU, so the script prints the new one.
@@ -102,6 +132,15 @@ Each event is one command with [`Invoke-JmlEvent.ps1`](scripts/Invoke-JmlEvent.p
 - **The mover is the risky event.** People who change jobs keep old access unless something removes it. Attribute driven groups do that without a ticket.
 
 ---
+
+## Cleanup
+
+Keep `DYN-Clinical-Staff`, since Lab 5 assigns the SAML app to it. To remove the test user after the retention period:
+
+```powershell
+# Deleting in AD removes her from Entra on the next sync
+Remove-ADUser -Identity nruiz -Confirm
+```
 
 ## What I'd do in production
 
